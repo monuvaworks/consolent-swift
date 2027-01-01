@@ -257,7 +257,8 @@ final class APIServer: ObservableObject {
                 workingDirectory: body.workingDirectory ?? AppConfig.shared.cwd(for: cliType),
                 shell: body.shell ?? AppConfig.shared.defaultShell,
                 cliType: cliType,
-                cliArgs: body.cliArgs ?? body.claudeArgs ?? [],
+                cliArgs: try body.validatedArguments(for: cliType),
+                model: body.model,
                 autoApprove: body.autoApprove ?? false,
                 idleTimeout: body.idleTimeout ?? AppConfig.shared.sessionIdleTimeout,
                 env: body.env,
@@ -1100,6 +1101,7 @@ struct CreateSessionRequest: Content {
     var shell: String?
     var cliType: String?
     var cliArgs: [String]?
+    var model: CLIModel?       // PTY에서 실행할 모델. 세션 이름과 별개.
     var claudeArgs: [String]?  // 하위 호환용
     var autoApprove: Bool?
     var idleTimeout: Int?
@@ -1111,6 +1113,18 @@ struct CreateSessionRequest: Content {
     var sdkPort: Int?                 // SDK 브릿지 서버 포트 (기본 8788)
     var sdkModel: String?             // SDK에서 사용할 모델
     var sdkPermissionMode: String?    // SDK 퍼미션 모드
+
+    func validatedArguments(for type: CLIType) throws -> [String] {
+        let args = cliArgs ?? claudeArgs ?? []
+        guard model != nil else { return args }
+        if type == .claudeCode && sdkEnabled == true {
+            throw Abort(.badRequest, reason: "SDK 모드에서는 model 대신 sdk_model을 사용하세요.")
+        }
+        if CLIModel.hasModelOption(in: args) {
+            throw Abort(.badRequest, reason: "model과 CLI 모델 옵션을 함께 지정할 수 없습니다.")
+        }
+        return args
+    }
 }
 
 struct CreateSessionResponse: Content {

@@ -326,6 +326,17 @@ data: [DONE]
 
 #### 세션 생성
 
+PTY 세션마다 실행할 모델을 바꾸려면 새 세션 창의 **CLI 모델 ID**에 입력하거나
+`POST /sessions`에 `model`을 지정하세요. 예를 들어 아래 설정은 Codex에만 모델을 지정합니다.
+
+```json
+{"name": "review", "cli_type": "codex", "model": "gpt-5.4-mini"}
+```
+
+- Claude Code, Codex, Gemini CLI에 `--model`로 전달합니다. 설치한 CLI와 계정에서 사용할 수 있는 ID를 입력하세요. UI에서 비워 두거나 API에서 생략하면 기존 기본값을 사용합니다.
+- 이후 `/v1/chat/completions`에서 이 세션을 부를 때는 계속 세션 이름(`"model": "review"`)을 사용합니다.
+- `cli_args`나 기존 `claude_args`에 모델 옵션을 넣었다면 `model`을 함께 지정하지 마세요. 브릿지의 모델 설정은 바뀌지 않습니다. Claude SDK 모드에서는 `sdk_model`을 사용하세요.
+
 ```bash
 curl -X POST http://localhost:9999/sessions \
   -H "Authorization: Bearer cst_YOUR_API_KEY" \
