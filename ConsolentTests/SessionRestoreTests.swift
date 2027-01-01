@@ -68,6 +68,40 @@ final class SessionRestoreTests: XCTestCase {
         XCTAssertFalse(a.hasSameEffectiveConfig(as: b))
     }
 
+    func testModelRoundTripAndLegacyConfig() throws {
+        let original = Session.Config(workingDirectory: "/tmp", cliType: .codex)
+        let encoder = JSONEncoder()
+        let decoder = JSONDecoder()
+        let legacy = try decoder.decode(Session.Config.self, from: encoder.encode(original))
+        XCTAssertNil(legacy.model)
+
+        var selected = legacy
+        selected.model = try XCTUnwrap(CLIModel(rawValue: "demo-v2"))
+        let restored = try decoder.decode(Session.Config.self, from: encoder.encode(selected))
+        XCTAssertEqual(restored.model, selected.model)
+        XCTAssertTrue(restored.hasSameEffectiveConfig(as: selected))
+        XCTAssertFalse(restored.hasSameEffectiveConfig(as: legacy))
+    }
+
+    func testCreateSessionModelIsSeparateFromSessionName() throws {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let data = Data(#"{"name":"review","cli_type":"codex","model":"team/demo","cli_args":["--verbose"]}"#.utf8)
+        var request = try decoder.decode(CreateSessionRequest.self, from: data)
+        XCTAssertEqual(request.name, "review")
+        XCTAssertEqual(request.model?.rawValue, "team/demo")
+        XCTAssertEqual(try request.validatedArguments(for: .codex), ["--verbose"])
+        request.cliArgs = ["-m", "another"]
+        XCTAssertThrowsError(try request.validatedArguments(for: .codex))
+        request.cliArgs = nil
+        request.sdkEnabled = true
+        XCTAssertThrowsError(try request.validatedArguments(for: .claudeCode))
+        request.model = nil
+        request.sdkEnabled = false
+        request.claudeArgs = ["--model", "legacy"]
+        XCTAssertEqual(try request.validatedArguments(for: .claudeCode), ["--model", "legacy"])
+    }
+
     func testSameEffectiveConfig_nameIgnored() {
         // name은 비교에서 제외 — 이름은 lookup key로만 사용
         var a = Session.Config(workingDirectory: "/tmp", cliType: .claudeCode)

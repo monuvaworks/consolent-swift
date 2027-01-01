@@ -35,6 +35,7 @@ final class Session: ObservableObject, Identifiable, @unchecked Sendable {
         /// 복원 시 중복 세션 판단에 사용.
         func hasSameEffectiveConfig(as other: Config) -> Bool {
             cliType == other.cliType &&
+            model == other.model &&
             workingDirectory == other.workingDirectory &&
             channelEnabled == other.channelEnabled &&
             channelPort == other.channelPort &&
@@ -49,6 +50,7 @@ final class Session: ObservableObject, Identifiable, @unchecked Sendable {
         var shell: String = "/bin/zsh"
         var cliType: CLIType = .claudeCode
         var cliArgs: [String] = []
+        var model: CLIModel? = nil
         var autoApprove: Bool = false
         var idleTimeout: Int = 3600
         var env: [String: String]? = nil
@@ -350,7 +352,8 @@ final class Session: ObservableObject, Identifiable, @unchecked Sendable {
         let cliCommand = adapter.buildCommand(
             binaryPath: binaryPath,
             args: effectiveArgs,
-            autoApprove: config.autoApprove
+            autoApprove: config.autoApprove,
+            model: config.model
         )
         shellArgs.append(cliCommand)
 

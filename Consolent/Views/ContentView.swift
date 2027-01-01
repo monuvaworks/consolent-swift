@@ -13,6 +13,7 @@ struct ContentView: View {
     @State private var showNewSession = false
     @State private var newSessionName = ""
     @State private var newSessionCwd = ""
+    @State private var newSessionModel = ""
     @State private var newSessionCliType: CLIType = .claudeCode
     @State private var newSessionAutoApprove = true
     @State private var newSessionChannelEnabled = false
@@ -77,6 +78,7 @@ struct ContentView: View {
             newSessionSheet
                 .onAppear {
                     // 시트가 표시된 후 초기값 설정 (SwiftUI Picker 타이밍 이슈 방지)
+                    newSessionModel = ""
                     newSessionCliType = config.defaultCliType
                     newSessionName = config.defaultCliType.rawValue
                     newSessionCwd = config.cwd(for: config.defaultCliType)
@@ -423,6 +425,7 @@ struct ContentView: View {
                     }
                     .pickerStyle(.menu)
                     .onChange(of: newSessionCliType) { _, newType in
+                        newSessionModel = ""
                         // 이름이 CLI 기본값(claude-code/gemini/codex)이면 타입에 맞춰 자동 변경
                         if !isSessionNameCustomized {
                             newSessionName = newType.rawValue
@@ -443,6 +446,16 @@ struct ContentView: View {
                             .textFieldStyle(.roundedBorder)
                         if isNewSessionNameDuplicate {
                             Text("이미 사용 중인 이름입니다")
+                                .font(.caption)
+                                .foregroundColor(.red)
+                        }
+                    }
+
+                    if usesCLIModel {
+                        TextField("CLI 모델 ID (비우면 기본값)", text: $newSessionModel)
+                            .textFieldStyle(.roundedBorder)
+                        if invalidCLIModel {
+                            Text("공백 없이 모델 ID만 입력하세요.")
                                 .font(.caption)
                                 .foregroundColor(.red)
                         }
@@ -768,6 +781,7 @@ struct ContentView: View {
                             workingDirectory: newSessionCwd.isEmpty ? config.defaultCwd : newSessionCwd,
                             shell: config.defaultShell,
                             cliType: newSessionCliType,
+                            model: usesCLIModel ? CLIModel(rawValue: newSessionModel) : nil,
                             autoApprove: newSessionAutoApprove,
                             channelEnabled: newSessionCliType == .claudeCode ? newSessionChannelEnabled : false,
                             channelPort: newSessionChannelPort,
@@ -786,13 +800,21 @@ struct ContentView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
-                .disabled(isNewSessionNameDuplicate || (newSessionChannelEnabled && !channelConfigFound))
+                .disabled(isNewSessionNameDuplicate || invalidCLIModel || (newSessionChannelEnabled && !channelConfigFound))
             }
             .padding(24)
             .background(Color(nsColor: .windowBackgroundColor))
             .overlay(Divider(), alignment: .top)
         }
         .frame(width: 450, height: newSessionChannelEnabled ? 580 : (newSessionSDKEnabled || newSessionGeminiStreamEnabled || newSessionCodexAppServerEnabled) ? 520 : 480)
+    }
+
+    private var usesCLIModel: Bool {
+        !newSessionSDKEnabled && !newSessionGeminiStreamEnabled && !newSessionCodexAppServerEnabled
+    }
+
+    private var invalidCLIModel: Bool {
+        usesCLIModel && !newSessionModel.isEmpty && CLIModel(rawValue: newSessionModel) == nil
     }
 
     /// SDK venv가 설치되어 있는지 확인
@@ -1006,6 +1028,9 @@ struct SessionDetailView: View {
                         detailRow("세션 ID", session.id)
                         detailRow("상태", session.status.rawValue)
                         detailRow("CLI 타입", session.config.cliType.displayName)
+                        if let model = session.config.model {
+                            detailRow("CLI 모델", model.rawValue)
+                        }
                         detailRow("생성 시각", dateFormatter.string(from: session.createdAt))
                         detailRow("메시지 수", "\(session.messageCount)")
                     }

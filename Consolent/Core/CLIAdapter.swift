@@ -78,7 +78,35 @@ protocol CLIAdapter {
 
 // MARK: - Default Implementations
 
+/// 세션 이름(라우팅 ID)과 별개인 CLI의 실제 모델 ID.
+/// 복원할 때도 한 인자로 전달할 수 있는 값만 허용한다.
+struct CLIModel: RawRepresentable, Codable, Equatable {
+    let rawValue: String
+
+    init?(rawValue: String) {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_./:@+[]"))
+        guard !rawValue.isEmpty, !rawValue.hasPrefix("-"),
+              rawValue.unicodeScalars.allSatisfy(allowed.contains) else { return nil }
+        self.rawValue = rawValue
+    }
+
+    static func hasModelOption(in args: [String]) -> Bool {
+        // 기존 cli_args는 개별 인자뿐 아니라 공백으로 이어진 문자열도 받는다.
+        args.contains { arg in
+            arg.split(whereSeparator: { $0.isWhitespace }).contains {
+                $0 == "--model" || $0 == "-m" || $0.hasPrefix("--model=") || $0.hasPrefix("-m=")
+            }
+        }
+    }
+}
+
 extension CLIAdapter {
+    /// 세 CLI가 모두 지원하는 긴 옵션을 사용한다. 기존 인자와 자동 승인 설정은 유지한다.
+    func buildCommand(binaryPath: String, args: [String], autoApprove: Bool, model: CLIModel?) -> String {
+        let options = model.map { ["--model", "'\($0.rawValue)'"] } ?? []
+        return buildCommand(binaryPath: binaryPath, args: options + args, autoApprove: autoApprove)
+    }
+
     /// 바이너리 경로를 찾는다.
     /// 1) 하드코딩된 경로 확인
     /// 2) 사용자 login shell의 `which`로 검색
